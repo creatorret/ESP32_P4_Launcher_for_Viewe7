@@ -24,7 +24,8 @@ jobs:
           cd launcher
           idf.py -B build_guition_p4_7 -DLX_BOARD=guition_p4_7 build
           cd build_guition_p4_7
-          esptool.py --chip esp32p4 merge_bin -o ../../launcher_viewesmart_7_full.bin --flash_mode dio --flash_size 16MB @flash_args
+          esptool.py --chip esp32p4 merge_bin -o ../../launcher_viewesmart_7_full.bin --flash_mode qio --flash_size 16MB @flash_args
+
 
       - name: Upload Firmware Artifact
         uses: actions/upload-artifact@v4
