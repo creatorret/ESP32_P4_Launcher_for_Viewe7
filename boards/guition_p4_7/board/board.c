@@ -84,7 +84,7 @@ esp_err_t bsp_sdcard_mount(const char *mount_point)
     for (int attempt = 1; attempt <= 3; attempt++) {
         sdmmc_host_t host = SDMMC_HOST_DEFAULT();
         host.slot = SDMMC_HOST_SLOT_0;
-        host.max_freq_khz = SDMMC_FREQ_HIGHSPEED;
+        host.max_freq_khz = SDMMC_FREQ_DEFAULT;
         host.pwr_ctrl_handle = pwr;
 
         sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
@@ -95,7 +95,7 @@ esp_err_t bsp_sdcard_mount(const char *mount_point)
         slot.d1  = BOARD_SD_D1;
         slot.d2  = BOARD_SD_D2;
         slot.d3  = BOARD_SD_D3;
-        slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
+        
 
         esp_vfs_fat_sdmmc_mount_config_t mount_cfg = {
             .format_if_mount_failed = false,
