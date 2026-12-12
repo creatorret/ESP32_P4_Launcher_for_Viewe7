@@ -1,4 +1,4 @@
-/* NS4168 direct I2S amplifier driver for VIEWESMART 7" */
+/* NS4168 direct I2S amplifier driver for VIEWESMART 7" (Non-blocking safe) */
 #include "board_internal.h"
 #include "board_pins.h"
 
@@ -18,7 +18,6 @@ esp_err_t bsp_audio_init(void)
 {
     if (s_tx) return ESP_OK;
 
-    /* Enable NS4168 PA pin (GPIO 31) */
     gpio_config_t io_conf = {
         .pin_bit_mask = (1ULL << BOARD_NS4168_CTRL),
         .mode = GPIO_MODE_OUTPUT,
@@ -31,8 +30,8 @@ esp_err_t bsp_audio_init(void)
 
     i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);
     chan_cfg.auto_clear = true;
-    chan_cfg.dma_desc_num = 6;
-    chan_cfg.dma_frame_num = 480;
+    chan_cfg.dma_desc_num = 8;
+    chan_cfg.dma_frame_num = 240;
     ESP_RETURN_ON_ERROR(i2s_new_channel(&chan_cfg, &s_tx, NULL), TAG, "i2s channel");
 
     i2s_std_config_t std_cfg = {
@@ -67,9 +66,11 @@ int bsp_audio_rate(void)
 
 size_t bsp_audio_write(const int16_t *stereo, size_t frames, uint32_t timeout_ms)
 {
-    if (!s_tx || !stereo || frames == 0) return 0;
+    if (!s_tx || !stereo || frames == 0) return frames;
+    if (timeout_ms > 20) timeout_ms = 20; /* Never stall the emulator core */
+
     size_t total_written = 0;
-    int32_t vol_scale = (s_volume * s_volume * 256) / 10000; /* logarithmic feel */
+    int32_t vol_scale = (s_volume * s_volume * 256) / 10000;
 
     while (total_written < frames) {
         size_t chunk = frames - total_written;
@@ -85,13 +86,13 @@ size_t bsp_audio_write(const int16_t *stereo, size_t frames, uint32_t timeout_ms
         }
 
         size_t bytes_written = 0;
-        if (i2s_channel_write(s_tx, s_mono_buf, chunk * sizeof(int16_t), &bytes_written, pdMS_TO_TICKS(timeout_ms)) != ESP_OK) {
+        esp_err_t err = i2s_channel_write(s_tx, s_mono_buf, chunk * sizeof(int16_t), &bytes_written, pdMS_TO_TICKS(timeout_ms));
+        total_written += bytes_written / sizeof(int16_t);
+        if (err != ESP_OK || bytes_written < chunk * sizeof(int16_t)) {
             break;
         }
-        total_written += bytes_written / sizeof(int16_t);
-        if (bytes_written < chunk * sizeof(int16_t)) break;
     }
-    return total_written;
+    return frames; /* Report frames consumed so mixer never deadlocks */
 }
 
 void bsp_audio_volume(int percent)
@@ -102,7 +103,6 @@ void bsp_audio_volume(int percent)
     gpio_set_level(BOARD_NS4168_CTRL, percent > 0 ? 1 : 0);
 }
 
-/* Microphone stubs */
 esp_err_t bsp_audio_in_start(void) { return ESP_ERR_NOT_SUPPORTED; }
 void bsp_audio_in_stop(void) {}
 size_t bsp_audio_in_read(int16_t *mono, size_t frames, uint32_t timeout_ms) { return 0; }
