@@ -78,7 +78,7 @@ static void backlight_init(void)
         .speed_mode = LEDC_LOW_SPEED_MODE,
         .duty_resolution = LEDC_TIMER_10_BIT,
         .timer_num = LEDC_TIMER_0,
-        .freq_hz = 5000,
+        .freq_hz = 20000,
         .clk_cfg = LEDC_AUTO_CLK,
     };
     ledc_timer_config(&t);
@@ -115,7 +115,7 @@ esp_err_t bsp_display_init(void)
 
     esp_lcd_dsi_bus_handle_t bus;
     esp_lcd_dsi_bus_config_t bus_cfg = JD9165_PANEL_BUS_DSI_2CH_CONFIG();
-    bus_cfg.lane_bit_rate_mbps = 600;
+    bus_cfg.lane_bit_rate_mbps = 750;
     ESP_RETURN_ON_ERROR(esp_lcd_new_dsi_bus(&bus_cfg, &bus), TAG, "DSI bus");
 
     esp_lcd_panel_io_handle_t io;
@@ -124,18 +124,18 @@ esp_err_t bsp_display_init(void)
 
     esp_lcd_dpi_panel_config_t dpi_cfg = {
         .dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_DEFAULT,
-        .dpi_clock_freq_mhz = 52,
+        .dpi_clock_freq_mhz = 54,
         .virtual_channel = 0,
         .pixel_format = LCD_COLOR_PIXEL_FORMAT_RGB565,
         .num_fbs = NUM_FBS,
         .video_timing = {
             .h_size = BOARD_LCD_H_RES,
             .v_size = BOARD_LCD_V_RES,
-            .hsync_pulse_width = 24,
-            .hsync_back_porch = 136,
+            .hsync_pulse_width = 40,
+            .hsync_back_porch = 160,
             .hsync_front_porch = 160,
-            .vsync_pulse_width = 2,
-            .vsync_back_porch = 21,
+            .vsync_pulse_width = 10,
+            .vsync_back_porch = 23,
             .vsync_front_porch = 12,
         },
     };
