@@ -1,4 +1,4 @@
-/* NS4168 direct I2S amplifier driver for VIEWESMART 7" (Non-blocking safe) */
+/* NS4168 direct I2S amplifier driver for VIEWESMART 7" */
 #include "board_internal.h"
 #include "board_pins.h"
 
@@ -30,8 +30,8 @@ esp_err_t bsp_audio_init(void)
 
     i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);
     chan_cfg.auto_clear = true;
-    chan_cfg.dma_desc_num = 8;
-    chan_cfg.dma_frame_num = 240;
+    chan_cfg.dma_desc_num = 6;
+    chan_cfg.dma_frame_num = 480;
     ESP_RETURN_ON_ERROR(i2s_new_channel(&chan_cfg, &s_tx, NULL), TAG, "i2s channel");
 
     i2s_std_config_t std_cfg = {
@@ -66,8 +66,7 @@ int bsp_audio_rate(void)
 
 size_t bsp_audio_write(const int16_t *stereo, size_t frames, uint32_t timeout_ms)
 {
-    if (!s_tx || !stereo || frames == 0) return frames;
-    if (timeout_ms > 20) timeout_ms = 20; /* Never stall the emulator core */
+    if (!s_tx || !stereo || frames == 0) return 0;
 
     size_t total_written = 0;
     int32_t vol_scale = (s_volume * s_volume * 256) / 10000;
@@ -86,13 +85,13 @@ size_t bsp_audio_write(const int16_t *stereo, size_t frames, uint32_t timeout_ms
         }
 
         size_t bytes_written = 0;
-        esp_err_t err = i2s_channel_write(s_tx, s_mono_buf, chunk * sizeof(int16_t), &bytes_written, pdMS_TO_TICKS(timeout_ms));
-        total_written += bytes_written / sizeof(int16_t);
-        if (err != ESP_OK || bytes_written < chunk * sizeof(int16_t)) {
+        if (i2s_channel_write(s_tx, s_mono_buf, chunk * sizeof(int16_t), &bytes_written, pdMS_TO_TICKS(timeout_ms)) != ESP_OK) {
             break;
         }
+        total_written += bytes_written / sizeof(int16_t);
+        if (bytes_written < chunk * sizeof(int16_t)) break;
     }
-    return frames; /* Report frames consumed so mixer never deadlocks */
+    return total_written;
 }
 
 void bsp_audio_volume(int percent)
